@@ -1,0 +1,77 @@
+{
+  "dataset": "legal_queries_eval",
+  "dialogue_sessions": [
+    {
+      "session_id": "SES-AURORA-RENT",
+      "tenant_id": "TENANT-AURORA",
+      "building_id": "TOWER-A",
+      "as_of": "2025-06-15T12:00:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "question": "我们2025年的基准月租金是多少，原来5%递增怎么算？",
+          "expected_edition_id": "ED-A-AMD-2025",
+          "expected_keywords": ["￥１２１，０００．００", "５％", "顺延"]
+        },
+        {
+          "turn_id": 2,
+          "question": "那份补充协议里免租装修期一共延长了多少天，空调加时费封顶多少？",
+          "expected_edition_id": "ED-A-AMD-2025",
+          "expected_keywords": ["１２０日", "￥７，８００．００"]
+        }
+      ]
+    },
+    {
+      "session_id": "SES-AURORA-BREAK-2026",
+      "tenant_id": "TENANT-AURORA",
+      "building_id": "TOWER-A",
+      "as_of": "2026-02-01T00:00:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "question": "2026年生效的新版本里，提前解约通知期和违约金比例怎么规定的？",
+          "expected_edition_id": "ED-A-AMD-2026",
+          "expected_keywords": ["９０日", "１５％"]
+        },
+        {
+          "turn_id": 2,
+          "question": "它还要求没收全部保证金吗？",
+          "expected_edition_id": "ED-A-AMD-2026",
+          "expected_keywords": ["不再没收全部押金", "２个月保证金"]
+        }
+      ]
+    },
+    {
+      "session_id": "SES-HARBOR-RETAIL",
+      "tenant_id": "TENANT-HARBOR",
+      "building_id": "TOWER-B",
+      "as_of": "2025-08-01T00:00:00Z",
+      "turns": [
+        {
+          "turn_id": 1,
+          "question": "商铺的保底租金和营业额抽成比例分别是多少？",
+          "expected_edition_id": "ED-B-BASE-V1",
+          "expected_keywords": ["￥２１０，０００．００", "８．５％"]
+        }
+      ]
+    }
+  ],
+  "calibration_validation_pairs": [
+    {"raw_logit": 3.4, "label": 1},
+    {"raw_logit": 2.9, "label": 1},
+    {"raw_logit": 2.4, "label": 1},
+    {"raw_logit": 2.1, "label": 0},
+    {"raw_logit": 1.8, "label": 1},
+    {"raw_logit": 1.5, "label": 0},
+    {"raw_logit": 1.2, "label": 1},
+    {"raw_logit": 0.9, "label": 0},
+    {"raw_logit": 0.6, "label": 1},
+    {"raw_logit": 0.2, "label": 0},
+    {"raw_logit": -0.4, "label": 0},
+    {"raw_logit": -1.1, "label": 0},
+    {"raw_logit": -1.8, "label": 0},
+    {"raw_logit": -2.5, "label": 0},
+    {"raw_logit": 2.7, "label": 1},
+    {"raw_logit": 1.9, "label": 0}
+  ]
+}

@@ -1,0 +1,15 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lease-rag-broker"
+version = "1.0.0"
+description = "Commercial lease clause conversational retrieval, tenant isolation, and amendment expiry verification engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

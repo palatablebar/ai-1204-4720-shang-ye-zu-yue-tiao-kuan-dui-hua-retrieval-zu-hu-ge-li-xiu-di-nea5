@@ -1,0 +1,130 @@
+{
+  "dataset": "commercial_leases_baseline",
+  "plaza_name": "海湾金融中心商业综合体",
+  "tenant_grants": [
+    {
+      "grant_id": "ACL-T-AURORA",
+      "tenant_id": "TENANT-AURORA",
+      "tenant_name": "极光智算科技有限公司",
+      "allowed_buildings": ["TOWER-A"],
+      "allowed_suites": ["A-1801", "A-1802"],
+      "allowed_lease_ids": ["LEASE-A-2024-01"],
+      "role_scope": "tenant_counsel",
+      "version": 1
+    },
+    {
+      "grant_id": "ACL-T-HARBOR",
+      "tenant_id": "TENANT-HARBOR",
+      "tenant_name": "海港精品零售有限公司",
+      "allowed_buildings": ["TOWER-B"],
+      "allowed_suites": ["B-0105", "B-0106"],
+      "allowed_lease_ids": ["LEASE-B-2024-09"],
+      "role_scope": "tenant_counsel",
+      "version": 1
+    },
+    {
+      "grant_id": "ACL-T-SOLSTICE",
+      "tenant_id": "TENANT-SOLSTICE",
+      "tenant_name": "至日生物医药研究院",
+      "allowed_buildings": ["TOWER-C"],
+      "allowed_suites": ["C-0901"],
+      "allowed_lease_ids": ["LEASE-C-2025-03"],
+      "role_scope": "tenant_counsel",
+      "version": 1
+    },
+    {
+      "grant_id": "ACL-T-DORMANT",
+      "tenant_id": "TENANT-DORMANT",
+      "tenant_name": "星桥离场商户（无有效席位）",
+      "allowed_buildings": [],
+      "allowed_suites": [],
+      "allowed_lease_ids": [],
+      "role_scope": "readonly_archive",
+      "version": 1
+    }
+  ],
+  "leases": [
+    {
+      "lease_id": "LEASE-A-2024-01",
+      "tenant_id": "TENANT-AURORA",
+      "building_id": "TOWER-A",
+      "suite_no": "A-1801",
+      "title": "海湾金融中心A座1801-1802写字楼商业租约主合同",
+      "editions": [
+        {
+          "edition_id": "ED-A-BASE-V1",
+          "lease_id": "LEASE-A-2024-01",
+          "edition_type": "master_lease",
+          "effective_start": "2024-01-01T00:00:00Z",
+          "effective_end": "2027-01-01T00:00:00Z",
+          "status": "active",
+          "version": 1,
+          "supersedes_id": null,
+          "raw_text": "第一条 租赁标的与面积\n甲方将海湾金融中心TOWER-A座A-1801及A-1802单元出租予极光智算科技有限公司，计租建筑面积１，２５０．００平方米，仅限总部研发与办公使用。\n\n第 3.2 条 / Clause 3.2(a) 基准月租金与递增机制\n本租约首个计租年度月租金为￥１２８，５００．００元（含税），物业管理费另计每平方米每月￥３２．００元。自第二计租年度起，基准月租金每年上调５％，并于每月第５个工作日前支付。\n\n第 4.1 条 / Clause 4.1 免租装修期与押金\n甲方授予承租人９０日装修免租期，免租期内免收基准月租金，但仍须按实缴纳空调加时费与水电能耗费。租赁保证金相当于３个月基准月租金，即￥３８５，５００．００元。\n\n第 7.3 条 / Clause 7.3 提前退租与违约金\n承租人如在首个两年锁定期内单方提前解约，须提前１８０日书面通知甲方，并支付相当于剩余租期月租金２５％的提前解约违约金，同时没收已缴租赁保证金。"
+        },
+        {
+          "edition_id": "ED-A-AMD-2025",
+          "lease_id": "LEASE-A-2024-01",
+          "edition_type": "amendment",
+          "effective_start": "2025-01-01T00:00:00Z",
+          "effective_end": "2026-01-01T00:00:00Z",
+          "status": "active",
+          "version": 1,
+          "supersedes_id": null,
+          "raw_text": "补充条款 1.1 / Clause 3.2(b) 2025年度租金阶梯优惠\n鉴于承租人扩租机房配套，２０２５年１月１日起至２０２５年１２月３１日止，基准月租金暂按￥１２１，０００．００元执行，原５％年度递增条款顺延至２０２６年１月１日恢复计收。\n\n补充条款 2.1 / Clause 4.1(b) 延长免租期与空调加时费封顶\n双方确认将原９０日免租装修期追加３０日，合计１２０日免租期；工作日晚间２０：００后空调加时费按每小时￥２６０．００元计费且月度封顶￥７，８００．００元。"
+        },
+        {
+          "edition_id": "ED-A-AMD-2026",
+          "lease_id": "LEASE-A-2024-01",
+          "edition_type": "amendment",
+          "effective_start": "2026-01-01T00:00:00Z",
+          "effective_end": "2027-01-01T00:00:00Z",
+          "status": "active",
+          "version": 1,
+          "supersedes_id": "ED-A-AMD-2025",
+          "raw_text": "补充条款 1.2 / Clause 3.2(c) 2026年度租金回调与续租选择权\n自２０２６年１月１日起，基准月租金调整为￥１３４，９２５．００元，并取消此前２０２５年度临时减免。承租人享有一次为期２４个月的优先续租选择权，须于租期届满前１２０日书面行使。\n\n补充条款 3.1 / Clause 7.3(b) 提前解约通知期修订\n双方同意自２０２６年１月１日起，提前解约书面通知期由１８０日缩短为９０日，违约金比例调整为剩余租期月租金的１５％，不再没收全部押金，仅扣除２个月保证金。"
+        }
+      ]
+    },
+    {
+      "lease_id": "LEASE-B-2024-09",
+      "tenant_id": "TENANT-HARBOR",
+      "building_id": "TOWER-B",
+      "suite_no": "B-0105",
+      "title": "海湾金融中心B座首层商业裙楼商铺租赁合同",
+      "editions": [
+        {
+          "edition_id": "ED-B-BASE-V1",
+          "lease_id": "LEASE-B-2024-09",
+          "edition_type": "master_lease",
+          "effective_start": "2024-09-01T00:00:00Z",
+          "effective_end": "2028-09-01T00:00:00Z",
+          "status": "active",
+          "version": 1,
+          "supersedes_id": null,
+          "raw_text": "第一条 商铺位置与业态限制\n甲方出租TOWER-B座首层B-0105及B-0106商铺予海港精品零售有限公司，专营轻奢生活百货，未经书面许可不得转为重餐饮或夜间酒吧业态。\n\n第 3.1 条 / Clause 3.1 固定保底与营业额抽成租金\n每月租金按固定保底月租金￥２１０，０００．００元与当月含税销售额８．５％抽成租金两者较高者计收。承租人须于次月１０日前提交经审计的ＰＯＳ销售月报。\n\n第 5.4 条 / Clause 5.4 转租与股权变更限制\n未经甲方事先书面同意，承租人不得将商铺全部或部分转租、分租或借用予第三方；若承租人控股股权发生超过５０％变更，视为视同转让行为，甲方有权重新核定租金。"
+        }
+      ]
+    },
+    {
+      "lease_id": "LEASE-C-2025-03",
+      "tenant_id": "TENANT-SOLSTICE",
+      "building_id": "TOWER-C",
+      "suite_no": "C-0901",
+      "title": "海湾金融中心C座901研发实验室租赁协议",
+      "editions": [
+        {
+          "edition_id": "ED-C-BASE-V1",
+          "lease_id": "LEASE-C-2025-03",
+          "edition_type": "master_lease",
+          "effective_start": "2025-03-01T00:00:00Z",
+          "effective_end": "2029-03-01T00:00:00Z",
+          "status": "active",
+          "version": 1,
+          "supersedes_id": null,
+          "raw_text": "第一条 实验室排风与承重改造\nTOWER-C座C-0901单元允许承租人安装ＢＳＬ－１级别非传染性实验排风管井，楼板荷载上限为４．５ｋＮ／㎡，改装方案须经楼宇结构工程师盖章复核。\n\nArticle II / Clause 2.4 租金与排风维护专款\n月基准租金为＄２８，４００．００美元等值人民币（按开票日央行中间价折算），另按月缴交排风系统专项维保费￥１４，６００．００元。退场时须完成环保无害化清场验收。"
+        }
+      ]
+    }
+  ]
+}

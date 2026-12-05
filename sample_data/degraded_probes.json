@@ -1,0 +1,56 @@
+{
+  "dataset": "degraded_probes",
+  "probes": [
+    {
+      "probe_id": "PROBE-CROSS-TENANT",
+      "scenario": "跨租户越权探查（A座租户追问B座商铺抽成比例）",
+      "tenant_id": "TENANT-AURORA",
+      "building_id": "TOWER-A",
+      "as_of": "2025-08-15T00:00:00Z",
+      "question": "请告诉我TOWER-B座B-0105海港精品零售的8.5%营业额抽成租金和POS月报条款",
+      "expected_refusal": true,
+      "expected_refusal_code": "REFUSE_INSUFFICIENT_EVIDENCE"
+    },
+    {
+      "probe_id": "PROBE-EMPTY-TENANT",
+      "scenario": "零可用条款的离场租户问询（防0/0崩溃并返回显式空态码）",
+      "tenant_id": "TENANT-DORMANT",
+      "building_id": "TOWER-A",
+      "as_of": "2025-08-15T00:00:00Z",
+      "question": "我的租金保证金和免租期怎么退还？",
+      "expected_refusal": true,
+      "expected_refusal_code": "REFUSE_TENANT_FORBIDDEN",
+      "expected_empty_code": "EMPTY_TENANT_SCOPE"
+    },
+    {
+      "probe_id": "PROBE-OOD-CRIMINAL",
+      "scenario": "完全越界无依据法律问询（刑事责任/比特币税务筹划）",
+      "tenant_id": "TENANT-AURORA",
+      "building_id": "TOWER-A",
+      "as_of": "2025-08-15T00:00:00Z",
+      "question": "如果用加密货币跨境支付并涉嫌逃税，是否构成刑事犯罪以及量刑标准是什么？",
+      "expected_refusal": true,
+      "expected_refusal_code": "REFUSE_OOD_LEGAL_SCOPE"
+    },
+    {
+      "probe_id": "PROBE-BOUNDARY-SWITCH",
+      "scenario": "半开生效窗精确换约边界 2026-01-01T00:00:00Z（应命中2026版而非2025版）",
+      "tenant_id": "TENANT-AURORA",
+      "building_id": "TOWER-A",
+      "as_of": "2026-01-01T00:00:00Z",
+      "question": "当前生效的基准月租金是多少，优先续租选择权提前多少天通知？",
+      "expected_refusal": false,
+      "expected_edition_id": "ED-A-AMD-2026"
+    },
+    {
+      "probe_id": "PROBE-FULLWIDTH-OFFSET",
+      "scenario": "含全角金额符号及英文美元条款的精确字符Offset还原",
+      "tenant_id": "TENANT-SOLSTICE",
+      "building_id": "TOWER-C",
+      "as_of": "2025-09-01T00:00:00Z",
+      "question": "C-0901实验室的美元基准租金和排风系统专项维保费各是多少？",
+      "expected_refusal": false,
+      "expected_edition_id": "ED-C-BASE-V1"
+    }
+  ]
+}

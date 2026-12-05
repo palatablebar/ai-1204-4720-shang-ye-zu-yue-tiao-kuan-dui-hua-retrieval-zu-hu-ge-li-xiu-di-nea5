@@ -1,0 +1,47 @@
+{
+  "dataset": "amendment_revisions_pack",
+  "overlapping_amendment_candidate": {
+    "edition_id": "ED-A-AMD-2025-CONFLICT",
+    "lease_id": "LEASE-A-2024-01",
+    "edition_type": "amendment",
+    "effective_start": "2025-07-01T00:00:00Z",
+    "effective_end": "2026-03-01T00:00:00Z",
+    "status": "active",
+    "version": 1,
+    "supersedes_id": null,
+    "raw_text": "补充条款 9.1 / Clause 9.1 冲突草拟版空调计费与免租调整\n自２０２５年７月１日起至２０２６年２月２８日止，空调加时费临时调整为每小时￥３１０．００元，并取消月度封顶安排。"
+  },
+  "expiry_mutation": {
+    "edition_id": "ED-A-AMD-2026",
+    "expected_version": 1,
+    "reason": "2026年Q2重新谈判签署新修订版，原提前解约优惠补充协议失效作废",
+    "superseded_by": "ED-A-AMD-2026-R2",
+    "expired_at": "2026-04-01T00:00:00Z"
+  },
+  "replacement_edition": {
+    "edition_id": "ED-A-AMD-2026-R2",
+    "lease_id": "LEASE-A-2024-01",
+    "edition_type": "amendment",
+    "effective_start": "2026-04-01T00:00:00Z",
+    "effective_end": "2027-01-01T00:00:00Z",
+    "status": "active",
+    "version": 1,
+    "supersedes_id": "ED-A-AMD-2026",
+    "raw_text": "补充条款 3.2 / Clause 7.3(c) 2026年修订二版提前解约违约金与通知期\n自２０２６年４月１日起，原2026版提前解约优惠失效。提前解约书面通知期恢复为１２０日，违约金调整为剩余租期月租金的２０％，且须扣除１．５个月租赁保证金。"
+  },
+  "stale_optimistic_lock_mutation": {
+    "edition_id": "ED-A-AMD-2026",
+    "expected_version": 1,
+    "reason": "陈旧版本重复提交应被乐观锁拒绝",
+    "superseded_by": "ED-A-AMD-STALE",
+    "expired_at": "2026-04-02T00:00:00Z"
+  },
+  "acl_revocation_mutation": {
+    "tenant_id": "TENANT-AURORA",
+    "expected_version": 1,
+    "allowed_buildings": ["TOWER-A"],
+    "allowed_suites": ["A-1801"],
+    "allowed_lease_ids": ["LEASE-A-2024-01"],
+    "reason": "A-1802退租核减席位范围，刷新租户隔离策略哈希"
+  }
+}

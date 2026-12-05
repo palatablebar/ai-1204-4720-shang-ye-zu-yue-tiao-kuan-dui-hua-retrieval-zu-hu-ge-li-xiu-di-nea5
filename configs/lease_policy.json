@@ -1,0 +1,52 @@
+{
+  "policy_version": "2026.06-commercial-lease-v1",
+  "section_slicer": {
+    "max_chunk_chars": 380,
+    "min_chunk_chars": 24,
+    "preserve_fullwidth_raw": true,
+    "clause_heading_patterns": [
+      "第[一二三四五六七八九十百0-9０-９\\.]+条",
+      "Clause\\s+[0-9]+(?:\\.[0-9]+)*(?:\\([a-z0-9]+\\))?",
+      "Article\\s+[IVXLCDM0-9]+(?:\\.[0-9]+)*",
+      "补充条款\\s*[0-9０-９]+(?:\\.[0-9０-９]+)*"
+    ]
+  },
+  "dialogue_anchor": {
+    "max_history_turns": 6,
+    "inherit_clause_ref": true,
+    "inherit_amendment_ref": true,
+    "ood_threshold": 0.65
+  },
+  "tenant_isolator": {
+    "strict_building_match": true,
+    "allow_wildcard_admin": false,
+    "empty_state_code": "EMPTY_TENANT_SCOPE"
+  },
+  "amendment_expiry": {
+    "boundary_mode": "half_open",
+    "conflict_policy": "flag_and_prefer_latest_effective",
+    "cache_ttl_seconds": 3600
+  },
+  "cross_reranker": {
+    "bm25_k1": 1.4,
+    "bm25_b": 0.72,
+    "rrf_k": 32,
+    "rrf_weight": 0.6,
+    "quantile_weight": 0.4,
+    "lexical_channel_weight": 0.55,
+    "semantic_channel_weight": 0.45,
+    "top_k": 5,
+    "min_channel_hit_score": 0.05
+  },
+  "evidence_binder": {
+    "default_temperature": 1.85,
+    "ece_bins": 8,
+    "min_support_probability": 0.52,
+    "min_sentence_overlap": 0.18,
+    "require_exact_offset_match": true
+  },
+  "counsel_ledger": {
+    "receipt_hash_algo": "sha256",
+    "record_rejected_cache": true
+  }
+}
