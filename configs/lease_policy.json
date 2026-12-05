@@ -15,7 +15,13 @@
     "max_history_turns": 6,
     "inherit_clause_ref": true,
     "inherit_amendment_ref": true,
-    "ood_threshold": 0.65
+    "ood_threshold": 0.65,
+    "anchor_lineage": {
+      "enabled": true,
+      "auto_redirect_unique_chain": true,
+      "reask_on_chain_drift": true,
+      "require_topic_continuity": true
+    }
   },
   "tenant_isolator": {
     "strict_building_match": true,

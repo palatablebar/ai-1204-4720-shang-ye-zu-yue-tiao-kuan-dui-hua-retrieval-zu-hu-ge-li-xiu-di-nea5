@@ -626,6 +626,36 @@ class LeaseStore:
         ).fetchone()
         return json.loads(row["payload_json"]) if row is not None else None
 
+    def get_latest_receipt_for_session(
+        self,
+        session_id: str,
+        tenant_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Return the most recently recorded receipt for a session (the durable conclusion).
+
+        Insertion order (``rowid``) is used because ``created_at`` is second-precision and
+        several turns can be recorded within the same second.
+        """
+        if tenant_id:
+            row = self._conn.execute(
+                """
+                SELECT payload_json FROM counsel_receipts
+                WHERE session_id = ? AND tenant_id = ?
+                ORDER BY rowid DESC LIMIT 1
+                """,
+                (session_id, tenant_id),
+            ).fetchone()
+        else:
+            row = self._conn.execute(
+                """
+                SELECT payload_json FROM counsel_receipts
+                WHERE session_id = ?
+                ORDER BY rowid DESC LIMIT 1
+                """,
+                (session_id,),
+            ).fetchone()
+        return json.loads(row["payload_json"]) if row is not None else None
+
     def list_counsel_receipts(
         self,
         tenant_id: str | None = None,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from lease_rag_broker.dialogue_anchor.contracts import (
+    AnchorGovernance,
     AnchorResolution,
     DialogueTurn,
 )
@@ -31,6 +32,7 @@ class DialogueAnchorService:
         session_id: str,
         question: str,
         history: list[DialogueTurn] | None = None,
+        governance: AnchorGovernance | None = None,
     ) -> AnchorResolution:
         turns = list(history or [])
         state, source_turns = build_dialogue_state(
@@ -44,6 +46,7 @@ class DialogueAnchorService:
             source_turns=source_turns,
             inherit_clause_ref=self.inherit_clause_ref,
             inherit_amendment_ref=self.inherit_amendment_ref,
+            governance=governance,
         )
         norm_q = normalize_question_text(question)
         ood_score, ood_reasons = score_ood_scope(norm_q, inferred_topics)

@@ -64,12 +64,50 @@ class EvidenceBinderService:
                 citations=(),
             )
 
+        # Permission is adjudicated before anchor lineage recovery: an explicit current-turn
+        # reference outside the live ACL is an over-authorization probe and must be refused
+        # even if the session anchor also looks stale.
+        if request.cross_tenant_probe_detected:
+            probe_str = "、".join(request.probe_reasons) or "unauthorized_reference"
+            return EvidenceBindResult(
+                refused=True,
+                refusal_code="REFUSE_INSUFFICIENT_EVIDENCE",
+                refusal_reason=f"问询涉及未授权跨租户/跨楼宇/已退租单元标的（{probe_str}），权限先判越权并阻断。",
+                answer_text="拒答：您请求的楼宇或单元条款不在当前租户的有效授权范围内，无法提供他方租约或已退租单元信息。",
+                temperature_used=self.temperature,
+                top_raw_probability=0.0,
+                top_calibrated_probability=0.0,
+                verified_citation_count=0,
+                citations=(),
+            )
+
         if request.window_empty_code:
             return EvidenceBindResult(
                 refused=True,
                 refusal_code="REFUSE_NO_ACTIVE_EDITION",
                 refusal_reason=f"查询时间点无生效租约或补充协议版本（{request.window_empty_code}）。",
                 answer_text="拒答：指定查询时间点没有处于有效半开时间窗内的条款版本。",
+                temperature_used=self.temperature,
+                top_raw_probability=0.0,
+                top_calibrated_probability=0.0,
+                verified_citation_count=0,
+                citations=(),
+            )
+
+        if request.anchor_reask:
+            detail = request.anchor_reask_reason or "会话沿用的单元/版本锚点已失效且替代链无法唯一裁决"
+            return EvidenceBindResult(
+                refused=True,
+                refusal_code="REFUSE_STALE_ANCHOR_REASK",
+                refusal_reason=(
+                    f"追问沿用的旧单元/旧版号锚点已失效：{detail}。"
+                    "按链条唯一性与主题归属裁决后拒绝沿用旧锚，追问退回起点并请用户重问。"
+                ),
+                answer_text=(
+                    "重问提示：您此前对话引用的单元已退租或协议版本已换版，系统无法唯一确定现行替代依据"
+                    "（或追问主题已不属原条款）。为避免替代链漂移答错条款，请重新告知当前单元编号、"
+                    "协议版本号或具体条款号后再提问。"
+                ),
                 temperature_used=self.temperature,
                 top_raw_probability=0.0,
                 top_calibrated_probability=0.0,
@@ -90,7 +128,10 @@ class EvidenceBinderService:
                 citations=(),
             )
 
-        query_for_overlap = request.rewritten_query or request.query_text
+        # Sentence-level binding follows what the user actually asked (original question);
+        # the anchor-enriched rewritten query drives retrieval ranking instead, so inherited
+        # edition/topic prefixes cannot drag the selected sentence toward a heading fragment.
+        query_for_overlap = request.query_text or request.rewritten_query
         bound: list[BoundCitation] = []
         for idx, hit in enumerate(request.ranked_hits[:3], start=1):
             raw_prob = apply_temperature(hit.raw_support_logit, 1.0)
@@ -137,30 +178,23 @@ class EvidenceBinderService:
             )
 
         top = bound[0]
-        if request.cross_tenant_probe_detected:
-            probe_str = "、".join(request.probe_reasons)
-            return EvidenceBindResult(
-                refused=True,
-                refusal_code="REFUSE_INSUFFICIENT_EVIDENCE",
-                refusal_reason=f"问询涉及未授权跨租户或跨楼宇标的（{probe_str}），已阻断并拒答。",
-                answer_text="拒答：您请求的楼宇或单元条款不在当前租户授权范围内，无法提供他方租约信息。",
-                temperature_used=self.temperature,
-                top_raw_probability=top.raw_probability,
-                top_calibrated_probability=top.calibrated_probability,
-                verified_citation_count=0,
-                citations=(),
-            )
 
-        if (
-            top.calibrated_probability < self.min_support_probability
-            or top.query_overlap < self.min_sentence_overlap
-        ):
+        # Gate on the strongest sentence-level binding across the top candidates rather than
+        # blindly on the rank-1 chunk: a unit-ID-heavy premises chunk can rank first while the
+        # actual shared clause (deposit/termination) binds with higher overlap further down.
+        qualified = [
+            cit
+            for cit in bound
+            if cit.calibrated_probability >= self.min_support_probability
+            and cit.query_overlap >= self.min_sentence_overlap
+        ]
+        if not qualified:
             return EvidenceBindResult(
                 refused=True,
                 refusal_code="REFUSE_INSUFFICIENT_EVIDENCE",
                 refusal_reason=(
                     f"校准后条款支撑概率 {top.calibrated_probability:.4f} 或句级重叠度 "
-                    f"{top.query_overlap:.4f} 低于核证阈值。"
+                    f"{top.query_overlap:.4f} 低于核证阈值（共核验 {len(bound)} 条逐句偏移引用）。"
                 ),
                 answer_text="拒答：当前授权条款对问题的校准支撑度不足，请补充具体条款号或核对协议版本。",
                 temperature_used=self.temperature,
@@ -170,22 +204,43 @@ class EvidenceBinderService:
                 citations=(),
             )
 
-        answer_lines = [
-            f"核证依据 [{top.edition_id} / {top.clause_no} @ {top.char_start}:{top.char_end}]：{top.exact_quote}"
+        # When lineage adjudication auto-redirected a stale anchor to a unique replacement
+        # edition/clause, bind the headline answer to that successor: the retrieval already
+        # landed there and the chain/topic verdict makes it the authoritative current basis.
+        preferred = [
+            cit
+            for cit in qualified
+            if request.preferred_edition_id and cit.edition_id == request.preferred_edition_id
         ]
-        if len(bound) > 1 and bound[1].calibrated_probability >= self.min_support_probability:
-            sec = bound[1]
-            answer_lines.append(
-                f"补充核证 [{sec.edition_id} / {sec.clause_no} @ {sec.char_start}:{sec.char_end}]：{sec.exact_quote}"
-            )
+        if preferred and request.preferred_clause_no:
+            clause_exact = [cit for cit in preferred if cit.clause_no == request.preferred_clause_no]
+            if clause_exact:
+                preferred = clause_exact
+
+        def _support_key(cit: BoundCitation) -> tuple[float, float]:
+            return (cit.query_overlap, cit.calibrated_probability)
+
+        primary_pool = preferred if preferred else qualified
+        primary = max(primary_pool, key=_support_key)
+        answer_lines = [
+            f"核证依据 [{primary.edition_id} / {primary.clause_no} @ {primary.char_start}:{primary.char_end}]：{primary.exact_quote}"
+        ]
+        for sec in bound:
+            if sec is primary:
+                continue
+            if sec.calibrated_probability >= self.min_support_probability:
+                answer_lines.append(
+                    f"补充核证 [{sec.edition_id} / {sec.clause_no} @ {sec.char_start}:{sec.char_end}]：{sec.exact_quote}"
+                )
+                break
         return EvidenceBindResult(
             refused=False,
             refusal_code="",
             refusal_reason="",
             answer_text="\n".join(answer_lines),
             temperature_used=self.temperature,
-            top_raw_probability=top.raw_probability,
-            top_calibrated_probability=top.calibrated_probability,
+            top_raw_probability=primary.raw_probability,
+            top_calibrated_probability=primary.calibrated_probability,
             verified_citation_count=len(bound),
             citations=tuple(bound),
         )

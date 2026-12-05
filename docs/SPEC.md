@@ -39,7 +39,17 @@ M7 counsel_ledger (编排与核证台账)
 | 显式拒答码 | `REFUSE_OOD_LEGAL_SCOPE` | 问题涉及刑事责任、逃税、加密资产等超出商业租约条款依据的法律领域 |
 | 显式拒答码 | `REFUSE_NO_ACTIVE_EDITION` | 查询时间点无处于生效期的合同版本 |
 | 显式拒答码 | `REFUSE_INSUFFICIENT_EVIDENCE` | 校准后支撑概率不足、跨租户探查命中、句级重叠不足或字符偏移校验失败 |
+| 显式拒答码 | `REFUSE_STALE_ANCHOR_REASK` | 连续追问沿用的单元/版本锚点已失效，且替代链不唯一、断链或追问主题已不属原条款；拒绝沿用旧锚，改写退回当前问题起点并要求用户重问 |
 | 并发冲突码 | `OPTIMISTIC_LOCK_CONFLICT` | HTTP 409 / CLI 退出码 2：提交的 `expected_version` 与数据库当前 `version` 不一致 |
+
+## 3.1 多轮追问的失效锚点裁决契约（TRAP-55）
+
+连续追问中，单元退租（`tenant_acl_grants.allowed_suites_json` 核减）或协议换版（`amendment_editions.status='superseded'` + `supersedes_id` / `amendment_tombstones.superseded_by`）后，M2 改写不得把旧单元号、旧版号带入新问题。M7 在检索前执行 `dialogue_anchor.lineage.AnchorLineageAdjudicator` 裁决，并把结论写入核证单 `anchor_decision`（同时冗余 `anchor_action` / `anchor_reask_required` / `redirected_edition_id` / `stripped_suites` / `anchor_chain` 字段，参与 `receipt_hash` 防篡改）：
+
+1. **权限先判越权**：当前问题**显式**提及的 `TOWER-*` / `A-\d{4}` / `LEASE-*` 仍按现行 ACL 行级隔离；显式越权引用由隔离层探针与 M6 前置拒答门返回 `REFUSE_INSUFFICIENT_EVIDENCE`，自动改锚不得放行。仅来自历史继承、且已不在 `allowed_suites` 中的单元锚点记入 `stripped_suites` 并从改写前缀剥离；留租单元的租约共有条款（如主合同 `Clause 4.1` 保证金、`Clause 3.2` 物业费）仍正常检索核证。
+2. **链条唯一性**：以会话上一张核证单的 `anchor_decision.resolved_edition_id`（无则取历史 `cited_edition_id` / 当前问题显式版号 / 年份映射）为起点，沿 `supersedes_id` 与墓碑 `superseded_by` 行走替代链；只承认在查询 `as_of` 半开窗 `[start, end)` 内 `status=active` 且租约在授权清单内的后继。恰有一个现行后继 => `action="auto_redirect"`，改写把旧版号整词替换/锚定到替代版（`AnchorGovernance.edition_remap`），并把答案主引用偏好绑定到替代条款；零个后继 => `reason_code="no_live_replacement_in_chain"`；多个现行后继 => `reason_code="replacement_chain_not_unique"`，均为 `action="reask"`。
+3. **主题仍属原条款**：以 `Clause <major>.<minor>` 条款族（如 `Clause 7.3(b)` → `Clause 7.3(c)` 同属 `7.3`）与 M2 主题轴（`extract_topics`）判定追问主题是否延续到唯一替代版；条款族不匹配且主题无交集 => `reason_code="topic_drift_to_unrelated_clause"`，即便链唯一也不放行。
+4. **出口与一致性**：`auto_redirect` 低打断直接作答，核证单引用必须落到替代版（检索结果要么落到替代版）；`reask` 返回 `REFUSE_STALE_ANCHOR_REASK` 且改写重置为当前问题原文（`AnchorGovernance.reset_inherited_anchors=True`，追问退回起点）。同一会话后续轮次通过 `counsel_receipts` 最新回执复用同一裁决结论并重新校验现行状态，回执、改写与后续追问结论一致。策略开关位于 `configs/lease_policy.json` 的 `dialogue_anchor.anchor_lineage`。
 
 ## 4. HTTP API 路由契约
 

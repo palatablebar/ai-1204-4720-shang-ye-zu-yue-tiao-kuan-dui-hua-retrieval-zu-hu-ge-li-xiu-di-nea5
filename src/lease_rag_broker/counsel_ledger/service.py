@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from lease_rag_broker.amendment_expiry import (
@@ -21,7 +22,7 @@ from lease_rag_broker.counsel_ledger.trace_auditor import (
     verify_receipt_hash,
 )
 from lease_rag_broker.cross_reranker import CrossRerankerService, RerankRequest
-from lease_rag_broker.dialogue_anchor import DialogueAnchorService
+from lease_rag_broker.dialogue_anchor import DialogueAnchorService, AnchorLineageAdjudicator
 from lease_rag_broker.evidence_binder import (
     CalibrationReport,
     EvidenceBindRequest,
@@ -47,6 +48,7 @@ class CounselLedgerService:
         self.policy = policy if policy is not None else load_policy_config()
         self.slicer = SectionSlicerService(self.policy)
         self.anchor = DialogueAnchorService(self.policy)
+        self.lineage = AnchorLineageAdjudicator(self.policy)
         self.isolator = TenantIsolatorService(self.store, self.policy)
         self.expiry = AmendmentExpiryService(self.store, self.policy)
         self.reranker = CrossRerankerService(self.store, self.policy)
@@ -69,6 +71,42 @@ class CounselLedgerService:
             question=request.question,
             history=list(request.history),
         )
+
+        # Stale-anchor lineage adjudication (permission-first, then unique-chain/topic ruling).
+        # The latest receipt of the session carries the durable conclusion; later follow-ups
+        # reuse it but re-validate against current ACL / edition graph / as_of state.
+        lineage_cfg = self.policy.get("dialogue_anchor", {}).get("anchor_lineage", {}) or {}
+        lineage_enabled = bool(lineage_cfg.get("enabled", True))
+        lineage_decision = None
+        if lineage_enabled:
+            prior_receipt = self.store.get_latest_receipt_for_session(
+                request.session_id, request.tenant_id
+            )
+            prior_conclusion = prior_receipt.get("anchor_decision") if prior_receipt else None
+            grant = self.isolator.get_grant(request.tenant_id)
+            lineage_decision = self.lineage.adjudicate(
+                session_id=request.session_id,
+                tenant_id=request.tenant_id,
+                building_id=request.building_id,
+                as_of=request.as_of,
+                question=request.question,
+                state=anchor_res.updated_state,
+                history_turns=tuple(request.history),
+                prior_conclusion=prior_conclusion,
+                editions=all_editions,
+                tombstones=self.store.list_tombstones(),
+                grant=grant,
+                chunks=all_chunks,
+            )
+            governance = lineage_decision.to_governance()
+            if governance is not None:
+                anchor_res = self.anchor.anchor_question(
+                    session_id=request.session_id,
+                    question=request.question,
+                    history=list(request.history),
+                    governance=governance,
+                )
+            anchor_res = replace(anchor_res, lineage=lineage_decision)
 
         isolation_res = self.isolator.filter_chunks(
             tenant_id=request.tenant_id,
@@ -118,6 +156,18 @@ class CounselLedgerService:
                 window_empty_code="" if isolation_res.is_empty else window_res.empty_state_code,
                 cross_tenant_probe_detected=isolation_res.cross_tenant_probe_detected,
                 probe_reasons=isolation_res.probe_reasons,
+                anchor_reask=lineage_decision is not None and lineage_decision.action == "reask",
+                anchor_reask_reason=lineage_decision.message if lineage_decision is not None else "",
+                preferred_edition_id=(
+                    lineage_decision.resolved_edition_id
+                    if lineage_decision is not None and lineage_decision.action == "auto_redirect"
+                    else ""
+                ),
+                preferred_clause_no=(
+                    lineage_decision.remapped_clause_ref
+                    if lineage_decision is not None and lineage_decision.action == "auto_redirect"
+                    else ""
+                ),
             )
         )
 

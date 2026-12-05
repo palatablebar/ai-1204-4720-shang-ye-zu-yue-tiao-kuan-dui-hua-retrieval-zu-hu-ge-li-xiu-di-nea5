@@ -39,12 +39,33 @@ def build_hop_traces(
         HopTrace(
             hop_index=2,
             stage="dialogue_anchor",
-            status="ood_flagged" if anchor.ood_flagged else "ok",
-            summary=f"Expanded {len(anchor.resolved_references)} references; OOD={anchor.ood_flagged}",
+            status="ood_flagged" if anchor.ood_flagged else (
+                "anchor_reask" if anchor.lineage is not None and anchor.lineage.action == "reask" else "ok"
+            ),
+            summary=(
+                f"Expanded {len(anchor.resolved_references)} references; OOD={anchor.ood_flagged}"
+                + (
+                    f"; lineage={anchor.lineage.action} ({anchor.lineage.reason_code})"
+                    if anchor.lineage is not None
+                    else ""
+                )
+            ),
             metrics={
                 "resolved_count": len(anchor.resolved_references),
                 "inferred_topics": list(anchor.inferred_topics),
                 "ood_score": round(anchor.ood_score, 4),
+                "anchor_action": anchor.lineage.action if anchor.lineage is not None else "none",
+                "anchor_reason_code": anchor.lineage.reason_code if anchor.lineage is not None else "",
+                "anchor_chain": list(anchor.lineage.chain) if anchor.lineage is not None else [],
+                "chain_unique": anchor.lineage.chain_unique if anchor.lineage is not None else False,
+                "topic_preserved": anchor.lineage.topic_preserved if anchor.lineage is not None else False,
+                "redirected_edition_id": (
+                    anchor.lineage.resolved_edition_id
+                    if anchor.lineage is not None and anchor.lineage.action == "auto_redirect"
+                    else ""
+                ),
+                "stripped_suites": list(anchor.lineage.stripped_suites) if anchor.lineage is not None else [],
+                "permission_violations": list(anchor.lineage.permission_violations) if anchor.lineage is not None else [],
             },
         ),
         HopTrace(
@@ -137,6 +158,19 @@ def assemble_counsel_receipt(
     citations_dicts = tuple(c.to_dict() for c in evidence.citations)
     overlaps_dicts = tuple(c.to_dict() for c in window.overlap_conflicts)
 
+    anchor_decision = anchor.lineage.to_dict() if anchor.lineage is not None else {}
+    anchor_aliases = {
+        "anchor_action": anchor_decision.get("action", "none"),
+        "anchor_reask_required": anchor_decision.get("action") == "reask",
+        "redirected_edition_id": (
+            anchor_decision.get("resolved_edition_id", "")
+            if anchor_decision.get("action") == "auto_redirect"
+            else ""
+        ),
+        "stripped_suites": list(anchor_decision.get("stripped_suites", ())),
+        "anchor_chain": list(anchor_decision.get("chain", ())),
+    }
+
     draft_payload = {
         "trace_id": trace_id,
         "session_id": request.session_id,
@@ -160,6 +194,8 @@ def assemble_counsel_receipt(
         "citations": list(citations_dicts),
         "hops": [h.to_dict() for h in hops],
         "created_at": created_at,
+        "anchor_decision": anchor_decision,
+        **anchor_aliases,
     }
     receipt_hash = compute_receipt_hash(draft_payload)
     return CounselReceipt(
@@ -186,6 +222,7 @@ def assemble_counsel_receipt(
         hops=hops,
         receipt_hash=receipt_hash,
         created_at=created_at,
+        anchor_decision=anchor_decision,
     )
 
 

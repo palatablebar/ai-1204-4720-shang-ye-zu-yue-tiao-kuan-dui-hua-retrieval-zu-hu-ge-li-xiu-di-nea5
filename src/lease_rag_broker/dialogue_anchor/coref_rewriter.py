@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from lease_rag_broker.dialogue_anchor.contracts import (
+    AnchorGovernance,
     DialogueState,
     DialogueTurn,
     ResolvedReference,
@@ -81,6 +82,20 @@ OOD_LEGAL_KEYWORDS: dict[str, str] = {
 
 def normalize_question_text(text: str) -> str:
     return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text or "")).strip()
+
+
+def replace_reference_tokens(text: str, remap: dict[str, str]) -> str:
+    """Whole-token replacement of stale edition/clause IDs, preserving ID boundary safety."""
+    result = text
+    for old, new in sorted(remap.items(), key=lambda kv: -len(kv[0])):
+        if not old or old == new:
+            continue
+        pattern = re.compile(
+            r"(?<![A-Za-z0-9-])" + re.escape(old) + r"(?![A-Za-z0-9-])",
+            re.IGNORECASE,
+        )
+        result = pattern.sub(new, result)
+    return result
 
 
 def extract_topics(text: str) -> tuple[str, ...]:
@@ -181,18 +196,41 @@ def resolve_anaphora_and_rewrite(
     source_turns: dict[str, int],
     inherit_clause_ref: bool = True,
     inherit_amendment_ref: bool = True,
+    governance: AnchorGovernance | None = None,
 ) -> tuple[str, tuple[ResolvedReference, ...], tuple[str, ...], DialogueState]:
-    """Expand pronouns/ellipses using dialogue state to produce a standalone retrieval query."""
+    """Expand pronouns/ellipses using dialogue state to produce a standalone retrieval query.
+
+    ``governance`` carries post-adjudication anchor corrections (revoked-suite suppression,
+    stale->replacement edition/clause remaps, or a full reset that drops every inherited
+    anchor so a drifted follow-up returns to its own starting point).
+    """
     norm_q = normalize_question_text(question)
-    cur_slots = extract_slot_mentions(norm_q)
-    cur_topics = extract_topics(norm_q)
+    gov = governance or AnchorGovernance()
+    reset_all = bool(gov.reset_inherited_anchors)
+    edition_remap = dict(gov.edition_remap)
+    clause_remap = dict(gov.clause_remap)
+    suppress_suites = set(gov.suppress_suites)
+
+    # Apply adjudicated remaps to explicit mentions inside the current question itself,
+    # so a stale version number typed by the user no longer survives as the current basis.
+    work_q = norm_q
+    if not reset_all:
+        if edition_remap:
+            work_q = replace_reference_tokens(work_q, edition_remap)
+        if clause_remap:
+            for old_clause, new_clause in sorted(clause_remap.items(), key=lambda kv: -len(kv[0])):
+                work_q = work_q.replace(old_clause, new_clause)
+
+    cur_slots = extract_slot_mentions(work_q)
+    cur_topics = extract_topics(work_q)
     resolved: list[ResolvedReference] = []
     anchor_prefixes: list[str] = []
 
-    if inherit_amendment_ref and not cur_slots["edition"]:
+    if not reset_all and inherit_amendment_ref and not cur_slots["edition"]:
         matched_pronoun = next((p for p in EDITION_PRONOUNS if p in norm_q), "")
         if matched_pronoun and (state.active_edition_ref or state.active_year_ref):
             anchor_val = state.active_edition_ref or f"{state.active_year_ref}年补充协议"
+            anchor_val = edition_remap.get(anchor_val, anchor_val)
             resolved.append(
                 ResolvedReference(
                     pronoun=matched_pronoun,
@@ -202,25 +240,26 @@ def resolve_anaphora_and_rewrite(
                 )
             )
             anchor_prefixes.append(anchor_val)
-            if state.active_year_ref and state.active_year_ref not in norm_q:
+            if state.active_year_ref and state.active_year_ref not in work_q:
                 anchor_prefixes.append(f"{state.active_year_ref}年")
 
-    if inherit_clause_ref and not cur_slots["clause"]:
+    if not reset_all and inherit_clause_ref and not cur_slots["clause"]:
         matched_clause_p = next((p for p in CLAUSE_PRONOUNS if p in norm_q), "")
         if matched_clause_p and state.active_clause_ref:
+            clause_val = clause_remap.get(state.active_clause_ref, state.active_clause_ref)
             resolved.append(
                 ResolvedReference(
                     pronoun=matched_clause_p,
                     anchor_type="clause",
-                    resolved_value=state.active_clause_ref,
+                    resolved_value=clause_val,
                     source_turn_id=source_turns.get("clause", 0),
                 )
             )
-            anchor_prefixes.append(state.active_clause_ref)
+            anchor_prefixes.append(clause_val)
 
     inferred_topics = list(cur_topics)
     has_implicit_followup = any(p in norm_q for p in EDITION_PRONOUNS + CLAUSE_PRONOUNS + TOPIC_PRONOUNS)
-    if (not inferred_topics or has_implicit_followup) and state.active_topics:
+    if not reset_all and (not inferred_topics or has_implicit_followup) and state.active_topics:
         for topic in state.active_topics:
             if topic not in inferred_topics:
                 inferred_topics.append(topic)
@@ -236,19 +275,36 @@ def resolve_anaphora_and_rewrite(
                     )
                     anchor_prefixes.append(topic_label)
 
-    if state.active_suite_ref and not cur_slots["suite"] and has_implicit_followup:
+    if (
+        not reset_all
+        and state.active_suite_ref
+        and not cur_slots["suite"]
+        and has_implicit_followup
+        and state.active_suite_ref not in suppress_suites
+    ):
         anchor_prefixes.append(state.active_suite_ref)
 
-    dedup_prefixes = list(dict.fromkeys(p for p in anchor_prefixes if p and p not in norm_q))
-    rewritten = f"[锚定: {' '.join(dedup_prefixes)}] {norm_q}" if dedup_prefixes else norm_q
+    if reset_all:
+        # 追问退回起点：只保留当前问题自身的显式内容，不携带任何历史锚点。
+        rewritten = norm_q
+    else:
+        dedup_prefixes = list(dict.fromkeys(p for p in anchor_prefixes if p and p not in work_q))
+        rewritten = f"[锚定: {' '.join(dedup_prefixes)}] {work_q}" if dedup_prefixes else work_q
 
+    effective_edition = cur_slots["edition"] or state.active_edition_ref
+    effective_edition = edition_remap.get(effective_edition, effective_edition)
+    effective_clause = cur_slots["clause"] or state.active_clause_ref
+    effective_clause = clause_remap.get(effective_clause, effective_clause)
+    effective_suite = cur_slots["suite"] or (
+        state.active_suite_ref if state.active_suite_ref not in suppress_suites else ""
+    )
     next_state = DialogueState(
         session_id=state.session_id,
-        active_edition_ref=cur_slots["edition"] or state.active_edition_ref,
-        active_clause_ref=cur_slots["clause"] or state.active_clause_ref,
+        active_edition_ref=effective_edition,
+        active_clause_ref=effective_clause,
         active_year_ref=cur_slots["year"] or state.active_year_ref,
         active_topics=tuple(inferred_topics[:4]),
-        active_suite_ref=cur_slots["suite"] or state.active_suite_ref,
+        active_suite_ref=effective_suite,
         turn_count=state.turn_count + 1,
     )
     return rewritten, tuple(resolved), tuple(inferred_topics), next_state

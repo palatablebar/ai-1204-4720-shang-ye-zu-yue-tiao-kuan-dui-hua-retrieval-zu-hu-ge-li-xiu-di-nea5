@@ -58,6 +58,10 @@ class EvidenceBindRequest:
     window_empty_code: str = ""
     cross_tenant_probe_detected: bool = False
     probe_reasons: tuple[str, ...] = ()
+    anchor_reask: bool = False
+    anchor_reask_reason: str = ""
+    preferred_edition_id: str = ""
+    preferred_clause_no: str = ""
 
 
 @dataclass(frozen=True)

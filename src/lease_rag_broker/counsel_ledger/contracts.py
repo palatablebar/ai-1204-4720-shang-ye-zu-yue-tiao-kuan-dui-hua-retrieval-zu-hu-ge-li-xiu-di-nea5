@@ -65,6 +65,29 @@ class CounselReceipt:
     hops: tuple[HopTrace, ...]
     receipt_hash: str
     created_at: str
+    anchor_decision: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def anchor_action(self) -> str:
+        return str(self.anchor_decision.get("action", "none"))
+
+    @property
+    def anchor_reask_required(self) -> bool:
+        return self.anchor_decision.get("action") == "reask"
+
+    @property
+    def redirected_edition_id(self) -> str:
+        if self.anchor_decision.get("action") == "auto_redirect":
+            return str(self.anchor_decision.get("resolved_edition_id", ""))
+        return ""
+
+    @property
+    def stripped_suites(self) -> tuple[str, ...]:
+        return tuple(self.anchor_decision.get("stripped_suites", ()))
+
+    @property
+    def anchor_chain(self) -> tuple[str, ...]:
+        return tuple(self.anchor_decision.get("chain", ()))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -91,6 +114,14 @@ class CounselReceipt:
             "hops": [h.to_dict() for h in self.hops],
             "receipt_hash": self.receipt_hash,
             "created_at": self.created_at,
+            "anchor_decision": self.anchor_decision,
+            "anchor_action": self.anchor_decision.get("action", "none"),
+            "anchor_reask_required": self.anchor_decision.get("action") == "reask",
+            "redirected_edition_id": self.anchor_decision.get("resolved_edition_id", "")
+            if self.anchor_decision.get("action") == "auto_redirect"
+            else "",
+            "stripped_suites": list(self.anchor_decision.get("stripped_suites", ())),
+            "anchor_chain": list(self.anchor_decision.get("chain", ())),
         }
 
 
